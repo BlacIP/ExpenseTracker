@@ -1,4 +1,4 @@
-# ExpenseTracker (No Build Tools)
+# ExpenseTracker 
 
 ## Run Locally
 ```
