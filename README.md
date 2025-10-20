@@ -18,18 +18,6 @@ The console application code still lives under `src/com/...` for reference, but 
 - Maven 3.9+ (used via `mvn`)
 - MongoDB Atlas cluster (or any reachable MongoDB deployment)
 
-## Configuration
-
-The service reads its configuration from environment variables so secrets never live in source control:
-
-| Variable | Required | Description |
-| --- | --- | --- |
-| `MONGODB_URI` | ✓ | Full MongoDB connection string (e.g., `mongodb+srv://user:pass@cluster.mongodb.net/`) |
-| `MONGODB_DATABASE` | ✓ | Database name to use for the API |
-| `JWT_SECRET` | ✓ | Shared secret (≥ 32 characters) for signing JWT tokens |
-| `JWT_EXPIRATION_SECONDS` | ✗ | Token lifetime in seconds (defaults to 3600) |
-
-You can also edit `src/main/resources/application.properties` to adjust defaults such as Swagger paths.
 
 ## Running the API
 
@@ -50,7 +38,7 @@ Once started, the service listens on `http://localhost:8080`.
 - `POST /api/auth/signup` – create an account with `email`, `name`, `password`.
 - `POST /api/auth/login` – authenticate and receive a JWT bearer token.
 
-### Expenses *(Authorization: Bearer <token>)*
+### Expenses *(Authorization: Bearer `<token>` )*
 
 - `GET /api/expenses` – list all expenses for the current user.
 - `POST /api/expenses` – create a new expense (`amount`, `category`, `date`, optional `note`).
