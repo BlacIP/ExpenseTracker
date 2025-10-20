@@ -1,56 +1,92 @@
-# Overview
+# Expense Tracker API
 
-ExpenseTracker is a console-based budgeting tool that I built to deepen my everyday Java skills. It focuses on clean object-oriented design, consistent data handling, and a straightforward user experience that mirrors what a lightweight personal finance assistant should feel like.
+This project evolves the original console-based budgeting tool into a secure REST API that powers a mobile-first experience. It exposes authenticated endpoints for managing expenses, retrieving analytics, and handling user accounts while persisting data in MongoDB Atlas via the native Java driver. The service now runs on Spring Boot 3.3.2.
 
-The application lets a user log expenses, review them in detail, generate category and monthly summaries, and move data in and out through CSV files. Core Java collections and file APIs are used directly so that every piece of behavior reinforces the fundamentals of the language.
+The console application code still lives under `src/com/...` for reference, but the new API is implemented as a Spring Boot service in `src/main/java`.
 
-My goal in writing this software was to practice translating real-world requirements into an extensible Java architecture. I wanted to get hands-on with the Java Collections Framework, interface-driven design, and Java NIO file I/O while creating a tool that could serve as the foundation for richer budgeting experiments.
+## Features
 
-[Software Demo Video](http://youtube.link.goes.here)
+- JWT-protected REST endpoints for creating, updating, listing, and deleting expenses.
+- Aggregated reports: totals by category and by month for the authenticated user.
+- User registration and login with salted BCrypt password hashing.
+- MongoDB Atlas persistence using the official synchronous driver and typed repositories.
+- Auto-generated Swagger/OpenAPI documentation for quick testing and integration.
 
-# Development Environment
+## Prerequisites
 
-- macOS with VS Code and the built-in terminal for compiling/running.
-- Java 17 (no build tools) so all compilation happens via `javac` and `java` in the `src` directory.
-- Pure Java standard library: `ArrayList`, `HashMap`, `YearMonth`, `Files`, and related utility classes—no external dependencies.
+- Java 17+
+- Maven 3.9+ (used via `mvn`)
+- MongoDB Atlas cluster (or any reachable MongoDB deployment)
 
-# Run Locally
+## Configuration
+
+The service reads its configuration from environment variables so secrets never live in source control:
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `MONGODB_URI` | ✓ | Full MongoDB connection string (e.g., `mongodb+srv://user:pass@cluster.mongodb.net/`) |
+| `MONGODB_DATABASE` | ✓ | Database name to use for the API |
+| `JWT_SECRET` | ✓ | Shared secret (≥ 32 characters) for signing JWT tokens |
+| `JWT_EXPIRATION_SECONDS` | ✗ | Token lifetime in seconds (defaults to 3600) |
+
+You can also edit `src/main/resources/application.properties` to adjust defaults such as Swagger paths.
+
+## Running the API
+
+```bash
+cp .env.example .env  # edit with your credentials
+export MONGODB_URI='mongodb+srv://...'
+export MONGODB_DATABASE='expense_tracker'
+export JWT_SECRET='super-long-random-secret-value'
+mvn spring-boot:run
 ```
-cd src
-javac \
-  com/expensetracker/model/Expense.java \
-  com/expensetracker/service/ExpenseService.java \
-  com/expensetracker/service/report/Reportable.java \
-  com/expensetracker/service/report/CategoryReport.java \
-  com/expensetracker/service/report/MonthlyReport.java \
-  com/expensetracker/console/ExpenseTracker.java \
-  com/expensetracker/console/ConsoleApp.java
-java com.expensetracker.console.ConsoleApp
+
+Once started, the service listens on `http://localhost:8080`.
+
+## API Overview
+
+### Authentication
+
+- `POST /api/auth/signup` – create an account with `email`, `name`, `password`.
+- `POST /api/auth/login` – authenticate and receive a JWT bearer token.
+
+### Expenses *(Authorization: Bearer <token>)*
+
+- `GET /api/expenses` – list all expenses for the current user.
+- `POST /api/expenses` – create a new expense (`amount`, `category`, `date`, optional `note`).
+- `GET /api/expenses/{id}` – fetch a single expense.
+- `PUT /api/expenses/{id}` – update an existing expense.
+- `DELETE /api/expenses/{id}` – remove an expense.
+- `GET /api/expenses/summary/categories` – totals grouped by category.
+- `GET /api/expenses/summary/months` – totals grouped by year-month.
+
+Swagger UI (with an authorize button for JWT tokens) is available at `http://localhost:8080/swagger-ui.html`, and raw OpenAPI JSON lives at `/api-docs`.
+
+## Upgrade Tooling
+
+The Maven build includes the OpenRewrite Spring Boot 3.3 migration recipe. After updating dependencies, run:
+
+```bash
+mvn rewrite:run
 ```
 
-> Tip: `src/expenses.csv` ships with a header row you can populate and then import through the menu.
+to apply any automated code adjustments suggested by the recipe.
 
-# Features Highlight
-- Add expenses with amount, category, note, and automatic timestamp.
-- View all expenses along with a running total.
-- Generate totals by category (uses `HashMap<String, List<Expense>>` + the `Reportable` interface via `CategoryReport`).
-- Generate monthly summaries (groups by `YearMonth` and implements `Reportable` in `MonthlyReport`).
-- Import or export CSV files using Java NIO (`Files.newBufferedReader/newBufferedWriter`).
+## Security Notes
 
-# Module Requirement Coverage
-- **Core Java**: variables, expressions, conditionals, loops, methods, and classes appear throughout `ExpenseService` and `ExpenseTracker`.
-- **Java Collections Framework**: `ArrayList`, `HashMap`, and computed aggregations for reports.
-- **Interfaces**: `Reportable` with concrete implementations for category and monthly reporting.
-- **File I/O**: CSV import/export helpers in `ExpenseService`.
+- Passwords are stored as BCrypt hashes; the plaintext never leaves the controller.
+- JWTs include the user id, email, and display name and are required for every non-auth endpoint.
+- CORS is enabled globally so a mobile/web client can interact with the API; tighten the allowed origins list before going to production.
+- MongoDB indexes enforce uniqueness on user emails and speed up expense queries for each user.
 
-# Useful Websites
+## Testing
 
-- [Oracle Java Tutorials](https://docs.oracle.com/javase/tutorial/)
-- [Baeldung – Working with Files in Java](https://www.baeldung.com/java-read-lines-large-file)
-- [Stack Overflow – CLI input patterns with Scanner](https://stackoverflow.com/questions/3059333/)
+Add integration tests under `src/test/java` as the API stabilizes. For now, you can validate locally with:
 
-# Future Work
+1. `POST /api/auth/signup`
+2. `POST /api/auth/login` to get a token
+3. Attach `Authorization: Bearer <token>` to subsequent requests.
 
-- Add persistence beyond CSV (e.g., SQLite) so expenses survive accidental imports.
-- Introduce budget goals and alerts when categories exceed thresholds.
-- Build automated tests around the service and reporting layers.
+## Legacy Console App
+
+The prior terminal implementation is still committed in `src/com/expensetracker/...`. Feel free to keep it for historical reference or remove it once the API is fully adopted.
